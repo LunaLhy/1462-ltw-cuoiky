@@ -4,9 +4,8 @@ import { access } from "node:fs/promises";
 import { readFile } from "node:fs/promises";
 import {
   DEMO_ROOM_IMAGES,
-  DEMO_ROOM_ASSIGNABLE_IMAGES,
 } from "../src/data/demoRoomImages.js";
-import { DEMO_ROOM_IMAGE_BY_ID } from "../src/data/demoRoomImageMap.js";
+import { DEMO_ROOM_IMAGE_BY_ID, DEMO_ROOM_IMAGES_BY_ID } from "../src/data/demoRoomImageMap.js";
 import {
   DEFAULT_ROOM_IMAGE,
   getDemoRoomImage,
@@ -30,16 +29,10 @@ test("manifest lists valid public paths for all 43 supplied images", async () =>
   );
 });
 
-test("300 demo room IDs map stably and evenly across visually distinct assets", () => {
+test("300 demo room IDs map to their assigned gallery assets", () => {
   assert.equal(Object.keys(DEMO_ROOM_IMAGE_BY_ID).length, 300);
-  assert.equal(DEMO_ROOM_ASSIGNABLE_IMAGES.length, 42);
-  const counts = new Map();
-  for (const src of Object.values(DEMO_ROOM_IMAGE_BY_ID)) {
-    assert.ok(DEMO_ROOM_ASSIGNABLE_IMAGES.some((image) => image.src === src));
-    counts.set(src, (counts.get(src) || 0) + 1);
-  }
-  assert.equal(counts.size, 42);
-  assert.equal(Math.max(...counts.values()) - Math.min(...counts.values()), 1);
+  assert.equal(Object.keys(DEMO_ROOM_IMAGES_BY_ID).length, 300);
+  assert.ok(Object.values(DEMO_ROOM_IMAGE_BY_ID).every((src) => src.startsWith("/images/rooms/room-")));
 
   const [roomId] = Object.keys(DEMO_ROOM_IMAGE_BY_ID);
   assert.equal(getDemoRoomImage(roomId), DEMO_ROOM_IMAGE_BY_ID[roomId]);
@@ -56,7 +49,7 @@ test("demo placeholders use the mapped cover while real uploads and galleries wi
     images: ["/images/room2.jpg"],
   };
   assert.equal(getRoomCoverImage(demoRoom), mapped);
-  assert.deepEqual(getRoomGalleryImages(demoRoom), [mapped]);
+  assert.deepEqual(getRoomGalleryImages(demoRoom), DEMO_ROOM_IMAGES_BY_ID[roomId]);
 
   const uploadedRoom = {
     _id: roomId,
@@ -77,6 +70,15 @@ test("demo placeholders use the mapped cover while real uploads and galleries wi
     images: ["/images/room1.jpg", "/uploads/user-room.jpg"],
   };
   assert.deepEqual(getRoomGalleryImages(mixedRoom), ["/uploads/user-room.jpg"]);
+});
+
+test("all 300 mapped demo rooms have exactly four distinct valid image files", async () => {
+  const groups = Object.values(DEMO_ROOM_IMAGES_BY_ID);
+  assert.equal(groups.length, 300);
+  assert.ok(groups.every((images) => images.length === 4 && new Set(images).size === 4));
+  const paths = groups.flat();
+  assert.equal(paths.length, 1200);
+  await Promise.all(paths.map((src) => access(new URL(`../public${src}`, import.meta.url))));
 });
 
 test("unknown or invalid IDs do not receive arbitrary demo photos", () => {
@@ -144,4 +146,9 @@ test("room image UI is shared by public, detail, landlord dashboard, and tenant 
   for (const content of [home, search, bookmarks]) {
     assert.match(content, /components\/rooms\/RoomCard/);
   }
+});
+
+test("room gallery arrows remain visible on touch sized screens without hover", async () => {
+  const css = await readFile(new URL("../public/css/index.css", import.meta.url), "utf8");
+  assert.match(css, /@media\s*\(max-width:\s*992px\)\s*\{\s*\.room-card-nav\s*\{\s*opacity:\s*1;/);
 });
