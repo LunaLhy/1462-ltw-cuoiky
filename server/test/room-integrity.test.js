@@ -30,6 +30,22 @@ test("public room query cannot use ownerId/status to expose occupied inventory",
   assert.equal(capturedQuery.ownerId, undefined);
 });
 
+test("public apartment category filter combines with search instead of replacing it", async () => {
+  let capturedQuery;
+  Room.find = (query) => {
+    capturedQuery = query;
+    return { populate() { return this; }, sort() { return Promise.resolve([]); } };
+  };
+  const res = await invoke(getRooms, { query: { category: "service-apartment", search: "Hóc Môn" } });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(capturedQuery.$or, [
+    { title: { $regex: "Hóc Môn", $options: "i" } },
+    { district: { $regex: "Hóc Môn", $options: "i" } },
+    { roomNumber: { $regex: "Hóc Môn", $options: "i" } },
+  ]);
+  assert.ok(capturedQuery.$and[0].$or.some((clause) => clause.category === "Phòng trọ" && clause.title.$regex.test("Căn hộ mini T1-102")));
+});
+
 test("room creation rejects invalid numeric fields before creating data", async () => {
   let created = false;
   Room.create = async () => { created = true; };

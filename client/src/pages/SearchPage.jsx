@@ -5,6 +5,7 @@ import { RoomCard } from "../components/rooms/RoomCard";
 import { apiRequest } from "../api/apiClient";
 import { useAuth } from "../contexts/AuthContext";
 import { formatPriceFilterValue, isWithinRange, moveRangeEndpoint } from "../utils/rangeFilter";
+import { normalizeRoomCategory, ROOM_CATEGORY } from "../utils/roomCategory";
 
 const AMENITY_OPTIONS = [
   { value: "Giường", icon: "bi-lamp-fill", label: "Giường" },
@@ -51,14 +52,15 @@ export const SearchPage = () => {
   const [priceMin, setPriceMin] = useState(0);
   const [priceMax, setPriceMax] = useState(6000000);
   const [selectedAmenities, setSelectedAmenities] = useState([]);
+  const [roomType, setRoomType] = useState(ROOM_CATEGORY.ALL);
   const [sortBy, setSortBy] = useState("default");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState([]);
   const searchWrapperRef = useRef(null);
 
   useEffect(() => {
-    dispatch(fetchRoomsThunk({ page: 1, limit: 50 }));
-  }, [dispatch]);
+    dispatch(fetchRoomsThunk({ category: roomType }));
+  }, [dispatch, roomType]);
 
   useEffect(() => {
     const loadBookmarks = async () => {
@@ -106,6 +108,7 @@ export const SearchPage = () => {
     setPriceMin(0);
     setPriceMax(6000000);
     setSelectedAmenities([]);
+    setRoomType(ROOM_CATEGORY.ALL);
     setSortBy("default");
   };
 
@@ -175,7 +178,10 @@ export const SearchPage = () => {
         );
       }
 
-      return matchText && matchArea && matchPrice && matchAmenities;
+      const matchCategory = roomType === ROOM_CATEGORY.ALL ||
+        (room.categoryGroup || normalizeRoomCategory(room)) === roomType;
+
+      return matchText && matchArea && matchPrice && matchAmenities && matchCategory;
     });
 
     const sorted = [...filtered];
@@ -209,6 +215,7 @@ export const SearchPage = () => {
     priceMin,
     priceMax,
     selectedAmenities,
+    roomType,
     sortBy,
   ]);
 
@@ -226,6 +233,14 @@ export const SearchPage = () => {
         </div>
 
         <div className="sidebar-content">
+          <div className="filter-section">
+            <label className="filter-label" htmlFor="room-type-filter">Loại hình phòng</label>
+            <select id="room-type-filter" className="form-select" value={roomType} onChange={(event) => setRoomType(event.target.value)}>
+              <option value={ROOM_CATEGORY.ALL}>Tất cả loại hình</option>
+              <option value={ROOM_CATEGORY.LODGING}>Phòng trọ</option>
+              <option value={ROOM_CATEGORY.SERVICE_APARTMENT}>Căn hộ dịch vụ</option>
+            </select>
+          </div>
           {/* Search Input with Autocomplete */}
           <div className="filter-section">
             <label className="filter-label">
@@ -445,7 +460,7 @@ export const SearchPage = () => {
       <main className="search-main">
         <div className="search-header">
           <h2 id="results-count" aria-live="polite">
-            {loading ? "Đang tải danh sách phòng…" : roomsError ? "Không tải được danh sách phòng" : `Tìm thấy ${filteredAndSortedRooms.length} phòng trọ`}
+            {loading ? "Đang tải danh sách phòng…" : roomsError ? "Không tải được danh sách phòng" : `Tìm thấy ${filteredAndSortedRooms.length} phòng phù hợp`}
           </h2>
           <button
             type="button"

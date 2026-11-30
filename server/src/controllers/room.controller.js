@@ -5,10 +5,12 @@ const cloudinary = require("../config/cloudinary");
 const mongoose = require("mongoose");
 const { MotelBlock } = require("../models/motelBlock.model");
 const { applyDemoRoomImages } = require("../utils/demoRoomImages");
+const { normalizeRoomCategory, roomCategoryMongoFilter } = require("../utils/roomCategory");
 
 const isNonNegativeNumber = (value) => (typeof value === "number" || (typeof value === "string" && value.trim() !== "")) && Number.isFinite(Number(value)) && Number(value) >= 0;
 const sanitizeRoomForPublic = (room, req) => {
   const result = applyDemoRoomImages(room);
+  result.categoryGroup = normalizeRoomCategory(result);
   if (req.user?.role === "admin" || (req.user?.role === "landlord" && room.ownerId?.toString() === req.user._id.toString())) return result;
   delete result.tenant;
   delete result.ownerId;
@@ -59,7 +61,11 @@ const getRooms = async (req, res) => {
         { roomNumber: { $regex: search, $options: "i" } },
       ];
     }
-    if (category && category !== "all") query.category = category;
+    if (category && category !== "all") {
+      const categoryFilter = roomCategoryMongoFilter(category);
+      if (categoryFilter) query.$and = [...(query.$and || []), categoryFilter];
+      else query.category = category;
+    }
     if (district) query.district = { $regex: district, $options: "i" };
     if (blockId && blockId !== "all") query.blockId = blockId;
 
