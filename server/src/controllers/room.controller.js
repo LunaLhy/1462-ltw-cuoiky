@@ -4,11 +4,12 @@ const { sendSuccess, sendError } = require("../utils/response");
 const cloudinary = require("../config/cloudinary");
 const mongoose = require("mongoose");
 const { MotelBlock } = require("../models/motelBlock.model");
+const { applyDemoRoomImages } = require("../utils/demoRoomImages");
 
 const isNonNegativeNumber = (value) => (typeof value === "number" || (typeof value === "string" && value.trim() !== "")) && Number.isFinite(Number(value)) && Number(value) >= 0;
 const sanitizeRoomForPublic = (room, req) => {
-  if (req.user?.role === "admin" || (req.user?.role === "landlord" && room.ownerId?.toString() === req.user._id.toString())) return room;
-  const result = room.toObject ? room.toObject() : { ...room };
+  const result = applyDemoRoomImages(room);
+  if (req.user?.role === "admin" || (req.user?.role === "landlord" && room.ownerId?.toString() === req.user._id.toString())) return result;
   delete result.tenant;
   delete result.ownerId;
   delete result.currentElectricity;

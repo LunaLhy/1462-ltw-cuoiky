@@ -1,4 +1,4 @@
-import { DEMO_ROOM_IMAGE_BY_ID } from "../data/demoRoomImageMap.js";
+import { DEMO_ROOM_IMAGE_BY_ID, DEMO_ROOM_IMAGES_BY_ID } from "../data/demoRoomImageMap.js";
 
 export const DEFAULT_ROOM_IMAGE = "/images/room1.jpg";
 
@@ -50,6 +50,12 @@ export const getDemoRoomImage = (roomOrId) => {
   return id ? DEMO_ROOM_IMAGE_BY_ID[id] || "" : "";
 };
 
+export const getDemoRoomImages = (roomOrId) => {
+  const room = roomOrId && typeof roomOrId === "object" ? roomOrId : null;
+  const id = room ? getRoomId(room) : String(roomOrId ?? "").trim();
+  return id ? DEMO_ROOM_IMAGES_BY_ID[id] || [] : [];
+};
+
 const unique = (values) => [...new Set(values)];
 
 export const getRoomGalleryImages = (room) => {
@@ -70,8 +76,8 @@ export const getRoomGalleryImages = (room) => {
   // whose configured images are empty or the old shared roomN placeholders.
   if (realImages.length > 0) return realImages;
 
-  const demoImage = getDemoRoomImage(room);
-  if (demoImage) return [demoImage];
+  const demoImages = getDemoRoomImages(room);
+  if (demoImages.length) return demoImages;
 
   const oldImage = configuredImages[0];
   return [oldImage ? resolveRoomImageUrl(oldImage) : DEFAULT_ROOM_IMAGE];
