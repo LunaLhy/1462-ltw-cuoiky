@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { apiRequest, formatVND } from "../api/apiClient";
@@ -6,6 +6,9 @@ import { apiRequest, formatVND } from "../api/apiClient";
 export const AdminDashboardPage = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebarRef = useRef(null);
+  const toggleRef = useRef(null);
 
   const [orders, setOrders] = useState([]);
   const [coupons, setCoupons] = useState([]);
@@ -48,6 +51,35 @@ export const AdminDashboardPage = () => {
   useEffect(() => {
     loadAdminData();
   }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    sidebarRef.current?.querySelector(".ad-nav a")?.focus();
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
+        toggleRef.current?.focus();
+      } else if (event.key === "Tab") {
+        const items = Array.from(sidebarRef.current?.querySelectorAll('a[href], button:not([disabled])') || [])
+          .filter((element) => element.getClientRects().length > 0);
+        if (!items.length) return;
+        if (event.shiftKey && document.activeElement === items[0]) {
+          event.preventDefault();
+          items[items.length - 1].focus();
+        } else if (!event.shiftKey && document.activeElement === items[items.length - 1]) {
+          event.preventDefault();
+          items[0].focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [sidebarOpen]);
 
   const handleLogout = () => {
     logout();
@@ -173,9 +205,9 @@ export const AdminDashboardPage = () => {
 
   return (
     <div className="ad-body">
-      <div className="ad-layout">
+      <div className="ad-shell">
         {/* ====== LEFT ICON SIDEBAR (matching admin.html 100%) ====== */}
-        <aside className="ad-sidebar">
+        <aside ref={sidebarRef} className={`ad-sidebar ${sidebarOpen ? "is-open" : ""}`}>
           <Link to="/" className="ad-brand">
             <span className="ad-brand-mark">
               <i className="bi bi-buildings"></i>
@@ -186,7 +218,12 @@ export const AdminDashboardPage = () => {
           </Link>
 
           <div className="ad-nav-label">Menu</div>
-          <nav className="ad-nav">
+          <nav id="admin-navigation" className="ad-nav" onClickCapture={(event) => {
+            if (event.target.closest("a[href]")) {
+              setSidebarOpen(false);
+              toggleRef.current?.focus();
+            }
+          }}>
             <a href="#overview" className="active">
               <i className="bi bi-grid-1x2-fill"></i>
               <span>Tổng quan</span>
@@ -226,10 +263,33 @@ export const AdminDashboardPage = () => {
           </button>
         </aside>
 
+        {sidebarOpen && (
+          <button
+            type="button"
+            className="ad-sidebar-backdrop"
+            aria-label="Đóng menu quản trị"
+            onClick={() => {
+              setSidebarOpen(false);
+              toggleRef.current?.focus();
+            }}
+          />
+        )}
+
         {/* ====== MAIN WORKSPACE ====== */}
         <main className="ad-main">
           {/* TOP BAR */}
           <header className="ad-topbar">
+            <button
+              ref={toggleRef}
+              type="button"
+              className="ad-mobile-menu-toggle"
+              aria-expanded={sidebarOpen}
+              aria-controls="admin-navigation"
+              onClick={() => setSidebarOpen((open) => !open)}
+            >
+              <i className={`bi ${sidebarOpen ? "bi-x-lg" : "bi-list"}`} aria-hidden="true" />
+              <span>{sidebarOpen ? "Đóng menu" : "Mở menu"}</span>
+            </button>
             <div className="ad-greeting">
               <h1>
                 Xin chào, <b id="dashboard-user-name">{adminName}</b>

@@ -57,6 +57,42 @@ export const SearchPage = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState([]);
   const searchWrapperRef = useRef(null);
+  const filterToggleRef = useRef(null);
+  const filterCloseRef = useRef(null);
+
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    filterCloseRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
+        filterToggleRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(
+        document.querySelectorAll(".search-sidebar.show a[href], .search-sidebar.show button:not([disabled]), .search-sidebar.show input:not([disabled]), .search-sidebar.show select:not([disabled])")
+      ).filter((element) => element.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [sidebarOpen]);
 
   useEffect(() => {
     dispatch(fetchRoomsThunk({ category: roomType }));
@@ -221,6 +257,17 @@ export const SearchPage = () => {
 
   return (
     <div className="search-page">
+      {sidebarOpen && (
+        <button
+          type="button"
+          className="search-filter-backdrop"
+          aria-label="Đóng bộ lọc tìm kiếm"
+          onClick={() => {
+            setSidebarOpen(false);
+            filterToggleRef.current?.focus();
+          }}
+        />
+      )}
       {/* Left Sidebar - Filters (matching search.html 100%) */}
       <aside className={`search-sidebar ${sidebarOpen ? "show" : ""}`}>
         <div className="sidebar-header">
@@ -229,6 +276,12 @@ export const SearchPage = () => {
           </h3>
           <button type="button" onClick={resetFilters} className="btn-reset">
             <i className="bi bi-arrow-clockwise"></i> Đặt lại
+          </button>
+          <button ref={filterCloseRef} type="button" onClick={() => {
+            setSidebarOpen(false);
+            filterToggleRef.current?.focus();
+          }} className="btn-close-sidebar" aria-label="Đóng bộ lọc tìm kiếm">
+            <i className="bi bi-x-lg" aria-hidden="true" />
           </button>
         </div>
 
@@ -463,6 +516,7 @@ export const SearchPage = () => {
             {loading ? "Đang tải danh sách phòng…" : roomsError ? "Không tải được danh sách phòng" : `Tìm thấy ${filteredAndSortedRooms.length} phòng phù hợp`}
           </h2>
           <button
+            ref={filterToggleRef}
             type="button"
             className="btn-toggle-sidebar"
             onClick={() => setSidebarOpen((prev) => !prev)}
