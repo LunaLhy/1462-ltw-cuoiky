@@ -1,5 +1,5 @@
-import React from "react";
-import { NavLink, Link, Outlet, useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { NavLink, Link, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { LandlordBrandLogo } from "../common/LandlordBrandLogo";
 
@@ -7,6 +7,43 @@ import { LandlordBrandLogo } from "../common/LandlordBrandLogo";
 export const LandlordLayout = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebarRef = useRef(null);
+  const toggleRef = useRef(null);
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    sidebarRef.current?.querySelector(".sidebar-nav a")?.focus();
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
+        toggleRef.current?.focus();
+      } else if (event.key === "Tab") {
+        const items = Array.from(sidebarRef.current?.querySelectorAll('a[href], button:not([disabled])') || [])
+          .filter((element) => element.getClientRects().length > 0);
+        if (!items.length) return;
+        if (event.shiftKey && document.activeElement === items[0]) {
+          event.preventDefault();
+          items[items.length - 1].focus();
+        } else if (!event.shiftKey && document.activeElement === items[items.length - 1]) {
+          event.preventDefault();
+          items[0].focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [sidebarOpen]);
 
   const handleLogout = () => {
     logout();
@@ -16,7 +53,7 @@ export const LandlordLayout = () => {
   return (
     <div className="dashboard-body">
       <div className="dashboard-shell">
-        <aside className="dashboard-sidebar landlord-sidebar">
+        <aside ref={sidebarRef} className={`dashboard-sidebar landlord-sidebar ${sidebarOpen ? "is-open" : ""}`}>
           <Link to="/" className="dashboard-brand">
             <LandlordBrandLogo />
           </Link>
@@ -91,7 +128,29 @@ export const LandlordLayout = () => {
           </button>
         </aside>
 
+        {sidebarOpen && (
+          <button
+            type="button"
+            className="dashboard-sidebar-backdrop"
+            aria-label="Đóng menu quản lý"
+            onClick={() => {
+              setSidebarOpen(false);
+              toggleRef.current?.focus();
+            }}
+          />
+        )}
+
         <main className="dashboard-main">
+          <button
+            ref={toggleRef}
+            type="button"
+            className="dashboard-menu-toggle"
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            <i className={`bi ${sidebarOpen ? "bi-x-lg" : "bi-list"}`} aria-hidden="true" />
+            <span>{sidebarOpen ? "Đóng menu" : "Mở menu"}</span>
+          </button>
           <header className="dashboard-topbar">
             <div>
               <p className="dashboard-kicker">Khu vực chủ trọ</p>

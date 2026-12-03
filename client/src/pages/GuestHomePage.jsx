@@ -5,6 +5,7 @@ import { useDebounce } from "../hooks/useDebounce";
 import { RoomCard } from "../components/rooms/RoomCard";
 import { apiRequest } from "../api/apiClient";
 import { useAuth } from "../contexts/AuthContext";
+import { normalizeRoomCategory, ROOM_CATEGORY } from "../utils/roomCategory";
 
 const highlightSegments = (text = "", query = "") => {
   if (!query) return text;
@@ -39,8 +40,8 @@ export const GuestHomePage = () => {
   const debouncedKeyword = useDebounce(searchInput, 250);
 
   useEffect(() => {
-    dispatch(fetchRoomsThunk({ page: 1, limit: 50 }));
-  }, [dispatch]);
+    dispatch(fetchRoomsThunk({ category: roomType }));
+  }, [dispatch, roomType]);
 
   useEffect(() => {
     const loadBookmarks = async () => {
@@ -87,11 +88,8 @@ export const GuestHomePage = () => {
         (room.title || "").toLowerCase().includes(searchText) ||
         (room.district || "").toLowerCase().includes(searchText);
 
-      const categoryVal = room.category || room.type || "";
-      const matchType =
-        roomType === "all" ||
-        categoryVal === roomType ||
-        (roomType === "Trọ" && categoryVal === "Phòng trọ");
+      const matchType = roomType === ROOM_CATEGORY.ALL ||
+        (room.categoryGroup || normalizeRoomCategory(room)) === roomType;
 
       let matchPrice = true;
       const price = Number(room.price) || 0;
@@ -252,8 +250,8 @@ export const GuestHomePage = () => {
               onChange={(e) => setRoomType(e.target.value)}
             >
               <option value="all">Tất cả loại hình</option>
-              <option value="Trọ">Phòng trọ</option>
-              <option value="Căn hộ">Căn hộ dịch vụ</option>
+              <option value={ROOM_CATEGORY.LODGING}>Phòng trọ</option>
+              <option value={ROOM_CATEGORY.SERVICE_APARTMENT}>Căn hộ dịch vụ</option>
             </select>
           </div>
         </div>

@@ -68,12 +68,17 @@ export const ChatbotWidget = () => {
         },
       ]);
     } catch (error) {
+      const fallbackMessage = "Xin lỗi, trợ lý AI hiện tạm thời không khả dụng. Vui lòng thử lại sau.";
+      const friendlyMessage = [
+        "Trợ lý AI đang bận. Vui lòng thử lại sau ít phút.",
+        "Trợ lý AI phản hồi chậm. Vui lòng thử lại sau.",
+      ].includes(error?.message) ? error.message : fallbackMessage;
       setMessages((prev) => [
         ...prev,
         {
           id: `bot-err-${Date.now()}`,
           sender: "bot",
-          text: `Xin lỗi, mình chưa thể kết nối AI lúc này. ${error.message || ""}`,
+          text: friendlyMessage,
         },
       ]);
     } finally {
@@ -112,9 +117,6 @@ export const ChatbotWidget = () => {
                 <span className="chat-title">RIPT AI</span>
                 <span className="chat-subtitle">Trợ lý tìm phòng trọ thông minh</span>
               </div>
-              <span className="chat-status">
-                <i className="bi bi-circle-fill"></i> Online
-              </span>
             </div>
           </div>
           <div className="chat-header-actions">
